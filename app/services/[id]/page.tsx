@@ -1,5 +1,3 @@
-
-
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
@@ -25,6 +23,13 @@ type Profil = {
   description: string | null;
 };
 
+type Avis = {
+  id: string;
+  note: number;
+  commentaire: string | null;
+  created_at: string;
+};
+
 function DetailService() {
   const params = useParams();
   const router = useRouter();
@@ -32,6 +37,7 @@ function DetailService() {
 
   const [annonce, setAnnonce] = useState<Annonce | null>(null);
   const [profil, setProfil] = useState<Profil | null>(null);
+  const [avis, setAvis] = useState<Avis[]>([]);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState("");
   const [contactChargement, setContactChargement] = useState(false);
@@ -65,6 +71,16 @@ function DetailService() {
       if (!actif) return;
 
       setProfil(donneesProfil as Profil | null);
+
+      const { data: donneesAvis } = await supabase
+        .from("avis")
+        .select("id, note, commentaire, created_at")
+        .eq("annonce_id", id)
+        .order("created_at", { ascending: false });
+
+      if (!actif) return;
+
+      setAvis((donneesAvis || []) as Avis[]);
       setChargement(false);
     }
 
@@ -142,6 +158,20 @@ function DetailService() {
     [profil?.prenom, profil?.nom].filter(Boolean).join(" ") ||
     "Membre KOLI";
 
+  const moyenne =
+    avis.length > 0
+      ? avis.reduce((total, evaluation) => total + evaluation.note, 0) /
+        avis.length
+      : 0;
+
+  function afficherDate(date: string) {
+    return new Date(date).toLocaleDateString("fr-FR", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+  }
+
   return (
     <main className="min-h-screen bg-[#F4F7F5]">
 
@@ -174,6 +204,8 @@ function DetailService() {
         <div className="mt-8 grid gap-6 lg:grid-cols-3">
 
           <section className="space-y-6 lg:col-span-2">
+
+            {/* INFORMATIONS DU SERVICE */}
 
             <div className="rounded-3xl border border-gray-100 bg-white p-7 shadow-sm md:p-10">
 
@@ -210,6 +242,8 @@ function DetailService() {
 
             </div>
 
+            {/* PROFIL DU PRESTATAIRE */}
+
             <div className="rounded-3xl border border-gray-100 bg-white p-7 shadow-sm md:p-10">
 
               <h2 className="text-xl font-black text-[#173B32]">
@@ -230,6 +264,12 @@ function DetailService() {
                   <p className="mt-1 text-sm text-gray-500">
                     Membre de la communauté KOLI
                   </p>
+
+                  {avis.length > 0 && (
+                    <p className="mt-2 text-sm font-semibold text-[#347451]">
+                      ⭐ {moyenne.toFixed(1)} / 5 · {avis.length} avis
+                    </p>
+                  )}
                 </div>
 
               </div>
@@ -248,7 +288,107 @@ function DetailService() {
 
             </div>
 
+            {/* AVIS DES CLIENTS */}
+
+            <div className="rounded-3xl border border-gray-100 bg-white p-7 shadow-sm md:p-10">
+
+              <div className="flex flex-wrap items-center justify-between gap-4">
+
+                <div>
+                  <h2 className="text-xl font-black text-[#173B32]">
+                    Avis des clients
+                  </h2>
+
+                  <p className="mt-2 text-sm text-gray-500">
+                    Les évaluations laissées après une prestation terminée.
+                  </p>
+                </div>
+
+                {avis.length > 0 && (
+                  <div className="rounded-2xl bg-[#E8F5EC] px-5 py-3 text-center">
+                    <p className="text-2xl font-black text-[#173B32]">
+                      {moyenne.toFixed(1)} / 5
+                    </p>
+
+                    <p className="text-sm text-[#347451]">
+                      ⭐ {avis.length} avis
+                    </p>
+                  </div>
+                )}
+
+              </div>
+
+              {avis.length === 0 ? (
+
+                <div className="mt-7 rounded-2xl bg-[#F4F7F5] px-5 py-8 text-center">
+                  <div className="text-4xl">⭐</div>
+
+                  <p className="mt-3 font-bold text-[#173B32]">
+                    Aucun avis pour le moment
+                  </p>
+
+                  <p className="mt-2 text-sm text-gray-500">
+                    Les évaluations des clients apparaîtront ici après les premières prestations.
+                  </p>
+                </div>
+
+              ) : (
+
+                <div className="mt-7 space-y-4">
+
+                  {avis.map((evaluation) => (
+
+                    <div
+                      key={evaluation.id}
+                      className="rounded-2xl border border-gray-100 bg-[#FAFCFA] p-5"
+                    >
+
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+
+                        <div className="flex gap-1 text-xl">
+                          {Array.from({ length: 5 }).map((_, index) => (
+                            <span
+                              key={index}
+                              className={
+                                index < evaluation.note
+                                  ? "text-yellow-400"
+                                  : "text-gray-200"
+                              }
+                            >
+                              ★
+                            </span>
+                          ))}
+                        </div>
+
+                        <span className="text-xs text-gray-400">
+                          {afficherDate(evaluation.created_at)}
+                        </span>
+
+                      </div>
+
+                      <p className="mt-3 font-bold text-[#173B32]">
+                        {evaluation.note} / 5
+                      </p>
+
+                      {evaluation.commentaire && (
+                        <p className="mt-2 whitespace-pre-wrap leading-7 text-gray-600">
+                          {evaluation.commentaire}
+                        </p>
+                      )}
+
+                    </div>
+
+                  ))}
+
+                </div>
+
+              )}
+
+            </div>
+
           </section>
+
+          {/* TARIF ET CONTACT */}
 
           <aside className="h-fit rounded-3xl border border-gray-100 bg-white p-7 shadow-sm lg:sticky lg:top-6">
 
@@ -270,6 +410,7 @@ function DetailService() {
               <p>✓ Contact direct avec le prestataire</p>
               <p>✓ Service proposé localement</p>
               <p>✓ Échange via la messagerie KOLI</p>
+              <p>✓ Avis des clients consultables</p>
             </div>
 
             <button

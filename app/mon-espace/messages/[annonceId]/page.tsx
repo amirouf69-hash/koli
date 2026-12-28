@@ -26,6 +26,16 @@ type Prestation = {
   created_at: string;
 };
 
+type Avis = {
+  id: string;
+  prestation_id: string;
+  evaluateur_id: string;
+  travailleur_id: string;
+  note: number;
+  commentaire: string | null;
+  created_at: string;
+};
+
 function Discussion() {
   const params = useParams();
   const searchParams = useSearchParams();
@@ -47,13 +57,20 @@ function Discussion() {
   const [clientId, setClientId] = useState("");
 
   const [prestation, setPrestation] = useState<Prestation | null>(null);
+  const [avis, setAvis] = useState<Avis | null>(null);
+
   const [traitementPrestation, setTraitementPrestation] = useState(false);
   const [messagePrestation, setMessagePrestation] = useState("");
   const [erreurPrestation, setErreurPrestation] = useState("");
 
+  // ÉVALUATION
+  const [noteChoisie, setNoteChoisie] = useState(0);
+  const [commentaireAvis, setCommentaireAvis] = useState("");
+  const [envoiAvis, setEnvoiAvis] = useState(false);
+
   const finMessages = useRef<HTMLDivElement>(null);
 
-  // CHARGER LA PRESTATION
+  // CHARGER LA PRESTATION ET SON AVIS
   async function actualiserPrestation(
     annonce: string,
     client: string,
@@ -76,7 +93,26 @@ function Discussion() {
       return;
     }
 
-    setPrestation(data as Prestation | null);
+    const prestationChargee = data as Prestation | null;
+    setPrestation(prestationChargee);
+
+    if (!prestationChargee) {
+      setAvis(null);
+      return;
+    }
+
+    const { data: avisCharge, error: erreurAvis } = await supabase
+      .from("avis")
+      .select("*")
+      .eq("prestation_id", prestationChargee.id)
+      .maybeSingle();
+
+    if (erreurAvis) {
+      setErreurPrestation("Impossible de charger l'évaluation.");
+      return;
+    }
+
+    setAvis(avisCharge as Avis | null);
   }
 
   // CHARGER LA DISCUSSION
@@ -106,7 +142,6 @@ function Discussion() {
 
       setMonId(utilisateur.id);
 
-      // RÉCUPÉRER L'ANNONCE ET SON PROPRIÉTAIRE
       const { data: annonce, error: erreurAnnonce } = await supabase
         .from("annonces")
         .select("titre, user_id")
@@ -123,7 +158,6 @@ function Discussion() {
 
       setAnnonceTitre(annonce.titre ?? "Discussion");
 
-      // DÉTERMINER LE CLIENT ET LE TRAVAILLEUR
       const proprietaireId = annonce.user_id;
 
       if (proprietaireId) {
@@ -144,7 +178,6 @@ function Discussion() {
 
       if (!actif) return;
 
-      // CHARGER LES MESSAGES
       const { data, error } = await supabase
         .from("messages")
         .select("*")
@@ -337,6 +370,54 @@ function Discussion() {
     setTraitementPrestation(false);
   }
 
+  // ENREGISTRER L'ÉVALUATION
+  async function deposerAvis(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+
+    if (
+      !prestation ||
+      noteChoisie < 1 ||
+      noteChoisie > 5 ||
+      monId !== clientId ||
+      envoiAvis ||
+      avis
+    ) {
+      return;
+    }
+
+    setEnvoiAvis(true);
+    setErreurPrestation("");
+    setMessagePrestation("");
+
+    const { error } = await supabase.rpc("deposer_avis", {
+      p_prestation_id: prestation.id,
+      p_note: noteChoisie,
+      p_commentaire: commentaireAvis.trim() || null,
+    });
+
+    if (error) {
+      setErreurPrestation(
+        error.message.includes("duplicate") ||
+        error.message.includes("unique")
+          ? "Tu as déjà évalué cette prestation."
+          : "Impossible d'enregistrer ton avis. Réessaie."
+      );
+    } else {
+      setMessagePrestation("Merci ! Ton évaluation a bien été enregistrée.");
+
+      await actualiserPrestation(
+        annonceId,
+        clientId,
+        travailleurId
+      );
+
+      setNoteChoisie(0);
+      setCommentaireAvis("");
+    }
+
+    setEnvoiAvis(false);
+  }
+
   if (chargement) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#F5F8F5] text-[#173B32]">
@@ -346,6 +427,7 @@ function Discussion() {
   }
 
   const estTravailleur = monId === travailleurId;
+  const estClient = monId === clientId;
 
   return (
     <main className="min-h-screen bg-[#F5F8F5] text-[#173B32]">
@@ -363,7 +445,7 @@ function Discussion() {
 
         <section className="mt-5 overflow-hidden rounded-3xl border border-[#E1EAE2] bg-white shadow-sm">
 
-          {/* EN-TÊTE DE LA DISCUSSION */}
+          {/* EN-TÊTE */}
           <div className="flex items-center gap-4 border-b border-[#E9EFEA] bg-[#173B32] p-5 text-white sm:p-6">
 
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#A7E5BF] text-xl text-[#173B32]">
@@ -398,44 +480,51 @@ function Discussion() {
                   </h2>
 
                   <p className="mt-1 text-xs text-gray-500">
-                    Confirme la fin du service pour permettre au client de laisser un avis.
+                    Confirmation et évaluation du service.
                   </p>
                 </div>
 
               </div>
 
-              {prestation?.statut === "terminee" ? (
+              {!prestation ? (
 
-                <div className="rounded-2xl border border-[#BDEBCF] bg-[#EAF8EF] p-4">
+                estTravailleur ? (
 
-                  <div className="flex items-center gap-2 font-bold text-[#28734B]">
-                    <span>✓</span>
-                    Prestation terminée
+                  <div className="rounded-2xl border border-[#E1EAE2] bg-[#F8FAF8] p-4">
+
+                    <p className="text-sm leading-6 text-gray-600">
+                      Lorsque tu as terminé le service, tu peux demander au client de confirmer la fin de la prestation.
+                    </p>
+
+                    <button
+                      type="button"
+                      onClick={demanderFinPrestation}
+                      disabled={traitementPrestation}
+                      className="mt-4 w-full rounded-xl bg-[#A7E5BF] px-5 py-3 text-sm font-bold text-[#173B32] shadow-sm transition hover:bg-[#8ED8AB] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                    >
+                      {traitementPrestation
+                        ? "Envoi de la demande..."
+                        : "Demander la confirmation de fin"}
+                    </button>
+
                   </div>
 
-                  <p className="mt-2 text-sm text-[#347A59]">
-                    La fin de cette prestation a été confirmée.
-                  </p>
+                ) : (
 
-                  {estTravailleur ? (
-                    <p className="mt-2 text-xs text-[#347A59]">
-                      Le client peut maintenant évaluer ton service.
+                  <div className="rounded-2xl border border-[#E1EAE2] bg-[#F8FAF8] p-4">
+                    <p className="text-sm text-gray-600">
+                      Tu pourras confirmer la fin de la prestation lorsque le travailleur aura envoyé sa demande.
                     </p>
-                  ) : (
-                    <p className="mt-2 text-xs text-[#347A59]">
-                      Tu pourras bientôt attribuer une note au travailleur.
-                    </p>
-                  )}
+                  </div>
 
-                </div>
+                )
 
-              ) : prestation?.statut === "en_attente" ? (
+              ) : prestation.statut === "en_attente" ? (
 
                 <div className="rounded-2xl border border-[#F2DFB2] bg-[#FFF9E9] p-4">
 
                   <div className="flex items-center gap-2 font-bold text-[#946B18]">
-                    <span>⏳</span>
-                    Confirmation en attente
+                    ⏳ Confirmation en attente
                   </div>
 
                   {estTravailleur ? (
@@ -463,38 +552,189 @@ function Discussion() {
                           : "Confirmer la fin de la prestation"}
                       </button>
                     </>
+
                   )}
-
-                </div>
-
-              ) : estTravailleur ? (
-
-                <div className="rounded-2xl border border-[#E1EAE2] bg-[#F8FAF8] p-4">
-
-                  <p className="text-sm leading-6 text-gray-600">
-                    Lorsque tu as terminé le service, tu peux demander au client de confirmer la fin de la prestation.
-                  </p>
-
-                  <button
-                    type="button"
-                    onClick={demanderFinPrestation}
-                    disabled={traitementPrestation}
-                    className="mt-4 w-full rounded-xl bg-[#A7E5BF] px-5 py-3 text-sm font-bold text-[#173B32] shadow-sm transition hover:bg-[#8ED8AB] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
-                  >
-                    {traitementPrestation
-                      ? "Envoi de la demande..."
-                      : "Demander la confirmation de fin"}
-                  </button>
 
                 </div>
 
               ) : (
 
-                <div className="rounded-2xl border border-[#E1EAE2] bg-[#F8FAF8] p-4">
+                <div className="rounded-2xl border border-[#BDEBCF] bg-[#EAF8EF] p-4">
 
-                  <p className="text-sm text-gray-600">
-                    Tu pourras confirmer la fin de la prestation lorsque le travailleur aura envoyé sa demande.
+                  <div className="flex items-center gap-2 font-bold text-[#28734B]">
+                    ✓ Prestation terminée
+                  </div>
+
+                  <p className="mt-2 text-sm text-[#347A59]">
+                    La fin de cette prestation a été confirmée.
                   </p>
+
+                </div>
+
+              )}
+
+              {/* FORMULAIRE D'ÉVALUATION */}
+              {prestation?.statut === "terminee" && estClient && (
+
+                <div className="mt-5 rounded-2xl border border-[#E1EAE2] bg-[#F8FAF8] p-5">
+
+                  {avis ? (
+
+                    <div>
+
+                      <h3 className="font-bold text-[#173B32]">
+                        Ton évaluation
+                      </h3>
+
+                      <div className="mt-3 flex items-center gap-1">
+                        {Array.from({ length: 5 }, (_, index) => (
+                          <span
+                            key={index}
+                            className={`text-2xl ${
+                              index < avis.note
+                                ? "text-[#E9AE32]"
+                                : "text-gray-300"
+                            }`}
+                          >
+                            ★
+                          </span>
+                        ))}
+                      </div>
+
+                      {avis.commentaire && (
+                        <p className="mt-3 text-sm leading-6 text-gray-600">
+                          « {avis.commentaire} »
+                        </p>
+                      )}
+
+                      <p className="mt-3 text-xs font-semibold text-[#347A59]">
+                        ✓ Avis enregistré. Merci pour ton retour !
+                      </p>
+
+                    </div>
+
+                  ) : (
+
+                    <form onSubmit={deposerAvis}>
+
+                      <h3 className="text-lg font-bold text-[#173B32]">
+                        Évalue ton expérience ⭐
+                      </h3>
+
+                      <p className="mt-1 text-sm text-gray-500">
+                        Comment s'est passée ta prestation ?
+                      </p>
+
+                      {/* ÉTOILES */}
+                      <div className="mt-5">
+
+                        <p className="mb-3 text-sm font-semibold text-[#173B32]">
+                          Ta note
+                        </p>
+
+                        <div className="flex items-center gap-2">
+
+                          {Array.from({ length: 5 }, (_, index) => {
+                            const valeur = index + 1;
+
+                            return (
+                              <button
+                                key={valeur}
+                                type="button"
+                                onClick={() => setNoteChoisie(valeur)}
+                                aria-label={`${valeur} étoile${valeur > 1 ? "s" : ""}`}
+                                className={`text-4xl transition hover:scale-110 ${
+                                  valeur <= noteChoisie
+                                    ? "text-[#E9AE32]"
+                                    : "text-gray-300"
+                                }`}
+                              >
+                                ★
+                              </button>
+                            );
+                          })}
+
+                        </div>
+
+                        <p className="mt-2 text-xs text-gray-500">
+                          {noteChoisie === 0
+                            ? "Choisis une note de 1 à 5 étoiles."
+                            : `${noteChoisie} étoile${noteChoisie > 1 ? "s" : ""} sur 5`}
+                        </p>
+
+                      </div>
+
+                      {/* COMMENTAIRE */}
+                      <div className="mt-5">
+
+                        <label className="mb-2 block text-sm font-semibold text-[#173B32]">
+                          Ton commentaire (facultatif)
+                        </label>
+
+                        <textarea
+                          value={commentaireAvis}
+                          onChange={(e) =>
+                            setCommentaireAvis(e.target.value.slice(0, 500))
+                          }
+                          maxLength={500}
+                          rows={4}
+                          placeholder="Raconte ton expérience avec ce travailleur..."
+                          className="w-full resize-none rounded-xl border border-[#DCE8DF] bg-white px-4 py-3 text-sm text-[#173B32] outline-none transition focus:border-[#75B992] focus:ring-2 focus:ring-[#A7E5BF]"
+                        />
+
+                        <p className="mt-1 text-right text-xs text-gray-400">
+                          {commentaireAvis.length}/500
+                        </p>
+
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={noteChoisie === 0 || envoiAvis}
+                        className="mt-4 w-full rounded-xl bg-[#A7E5BF] px-5 py-3 font-bold text-[#173B32] shadow-sm transition hover:bg-[#8ED8AB] disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {envoiAvis
+                          ? "Enregistrement..."
+                          : "Publier mon évaluation"}
+                      </button>
+
+                    </form>
+
+                  )}
+
+                </div>
+
+              )}
+
+              {/* AVIS VISIBLE POUR LE TRAVAILLEUR */}
+              {avis && estTravailleur && (
+
+                <div className="mt-5 rounded-2xl border border-[#E1EAE2] bg-[#F8FAF8] p-5">
+
+                  <h3 className="font-bold text-[#173B32]">
+                    Avis reçu ⭐
+                  </h3>
+
+                  <div className="mt-3 flex items-center gap-1">
+                    {Array.from({ length: 5 }, (_, index) => (
+                      <span
+                        key={index}
+                        className={`text-2xl ${
+                          index < avis.note
+                            ? "text-[#E9AE32]"
+                            : "text-gray-300"
+                        }`}
+                      >
+                        ★
+                      </span>
+                    ))}
+                  </div>
+
+                  {avis.commentaire && (
+                    <p className="mt-3 text-sm leading-6 text-gray-600">
+                      « {avis.commentaire} »
+                    </p>
+                  )}
 
                 </div>
 
@@ -531,7 +771,7 @@ function Discussion() {
             </div>
           )}
 
-          {/* ZONE DES MESSAGES */}
+          {/* MESSAGES */}
           <div className="flex min-h-[420px] max-h-[65vh] flex-col gap-4 overflow-y-auto bg-[#F8FAF8] p-4 sm:p-6">
 
             {erreur && (
