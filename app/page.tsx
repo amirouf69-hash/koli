@@ -1,329 +1,423 @@
 
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import Navigation from "@/app/composants/Navigation";
+import { supabase } from "@/lib/supabase";
 
-const categories = [
-  { name: "Tous", icon: "✨" },
-  { name: "Bricolage", icon: "🛠️" },
-  { name: "Ménage", icon: "🧹" },
-  { name: "Jardinage", icon: "🌳" },
-  { name: "Déménagement", icon: "📦" },
-  { name: "Informatique", icon: "💻" },
-  { name: "Animaux", icon: "🐶" },
-];
+type Annonce = {
+  id: string;
+  user_id: string;
+  titre: string;
+  categorie: string;
+  description: string;
+  prix: number;
+  ville: string;
+  created_at: string;
+};
 
-const services = [
-  {
-    title: "Montage de meubles",
-    category: "Bricolage",
-    icon: "🪑",
-    description: "Besoin d'aide pour monter vos meubles ?",
-    price: "À partir de 25 €",
-  },
-  {
-    title: "Petits travaux",
-    category: "Bricolage",
-    icon: "🔧",
-    description: "Réparations et petits travaux à domicile.",
-    price: "À partir de 20 €",
-  },
-  {
-    title: "Ménage à domicile",
-    category: "Ménage",
-    icon: "🧽",
-    description: "Retrouvez un logement propre et agréable.",
-    price: "À partir de 18 €",
-  },
-  {
-    title: "Entretien du jardin",
-    category: "Jardinage",
-    icon: "🌿",
-    description: "Tonte, désherbage et entretien extérieur.",
-    price: "À partir de 20 €",
-  },
-  {
-    title: "Aide au déménagement",
-    category: "Déménagement",
-    icon: "🚚",
-    description: "Un coup de main pour déplacer vos affaires.",
-    price: "À partir de 25 €",
-  },
-  {
-    title: "Aide informatique",
-    category: "Informatique",
-    icon: "🖥️",
-    description: "Installation, dépannage et assistance.",
-    price: "À partir de 20 €",
-  },
-  {
-    title: "Garde d'animaux",
-    category: "Animaux",
-    icon: "🐾",
-    description: "Faites garder vos animaux en toute tranquillité.",
-    price: "À partir de 15 €",
-  },
-];
+const icones: Record<string, string> = {
+  Bricolage: "🛠️",
+  Ménage: "🧹",
+  Jardinage: "🌳",
+  Déménagement: "📦",
+  Informatique: "💻",
+  Animaux: "🐶",
+  Autre: "✨",
+};
 
 export default function Home() {
-  const [search, setSearch] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("Tous");
+  const [annonces, setAnnonces] = useState<Annonce[]>([]);
+  const [recherche, setRecherche] = useState("");
+  const [categorieChoisie, setCategorieChoisie] = useState("Tous");
+  const [chargement, setChargement] = useState(true);
+  const [erreur, setErreur] = useState("");
 
-  const filteredServices = useMemo(() => {
-    return services.filter((service) => {
-      const matchesCategory =
-        selectedCategory === "Tous" ||
-        service.category === selectedCategory;
+  useEffect(() => {
+    let actif = true;
 
-      const matchesSearch =
-        service.title.toLowerCase().includes(search.toLowerCase()) ||
-        service.description.toLowerCase().includes(search.toLowerCase()) ||
-        service.category.toLowerCase().includes(search.toLowerCase());
+    async function chargerAccueil() {
+      const { data, error } = await supabase
+        .from("annonces")
+        .select("id, user_id, titre, categorie, description, prix, ville, created_at")
+        .order("created_at", { ascending: false });
 
-      return matchesCategory && matchesSearch;
+      if (!actif) return;
+
+      if (error) {
+        setErreur("Impossible de charger les annonces. Réessaie plus tard.");
+      } else {
+        setAnnonces((data ?? []) as Annonce[]);
+      }
+
+      setChargement(false);
+    }
+
+    chargerAccueil();
+
+    return () => {
+      actif = false;
+    };
+  }, []);
+
+  const categories = useMemo(() => {
+    return [
+      "Tous",
+      ...Array.from(
+        new Set(annonces.map((annonce) => annonce.categorie).filter(Boolean))
+      ),
+    ];
+  }, [annonces]);
+
+  const annoncesFiltrees = useMemo(() => {
+    return annonces.filter((annonce) => {
+      const correspondCategorie =
+        categorieChoisie === "Tous" ||
+        annonce.categorie === categorieChoisie;
+
+      const rechercheMinuscule = recherche.toLowerCase();
+
+      const correspondRecherche =
+        annonce.titre.toLowerCase().includes(rechercheMinuscule) ||
+        annonce.description.toLowerCase().includes(rechercheMinuscule) ||
+        annonce.categorie.toLowerCase().includes(rechercheMinuscule) ||
+        annonce.ville.toLowerCase().includes(rechercheMinuscule);
+
+      return correspondCategorie && correspondRecherche;
     });
-  }, [search, selectedCategory]);
+  }, [annonces, categorieChoisie, recherche]);
+
+  const annoncesAccueil = annoncesFiltrees.slice(0, 6);
 
   return (
-    <main className="min-h-screen bg-[#F5F7F5] text-[#192B25]">
-      {/* NAVIGATION */}
-      <header className="sticky top-0 z-50 border-b border-gray-100 bg-white/95 backdrop-blur">
-        <nav className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
-          <a href="#" className="text-3xl font-black tracking-tight text-[#28634E]">
-            KOLI<span className="text-[#D2F2DF]">.</span>
-          </a>
+    <main className="min-h-screen bg-[#F5F8F5] text-[#173B32]">
 
-          <div className="hidden items-center gap-8 md:flex">
-            <a href="#services" className="text-sm font-medium hover:text-[#28634E]">
-              Les services
-            </a>
-            <a href="#fonctionnement" className="text-sm font-medium hover:text-[#28634E]">
-              Comment ça marche ?
-            </a>
-            <a href="#devenir-prestataire" className="text-sm font-medium hover:text-[#28634E]">
-              Devenir prestataire
-            </a>
-          </div>
+      {/* NAVIGATION COMMUNE */}
+      <Navigation />
 
-          <a
-            href="#services"
-            className="rounded-full bg-[#28634E] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#102D2A]"
-          >
-            Trouver de l'aide
-          </a>
-        </nav>
-      </header>
+      {/* GRANDE SECTION D'ACCUEIL */}
+      <section className="relative overflow-hidden bg-[#173B32] px-5 py-20 text-white md:py-28">
 
-      {/* ACCUEIL */}
-      <section className="relative overflow-hidden bg-[#102D2A] px-6 py-24 text-white md:py-32">
-        <div className="pointer-events-none absolute -right-20 -top-20 h-80 w-80 rounded-full bg-[#28634E] opacity-40 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-32 -left-20 h-80 w-80 rounded-full bg-[#28634E] opacity-30 blur-3xl" />
+        <div className="pointer-events-none absolute -right-20 -top-20 h-80 w-80 rounded-full bg-[#4C9877] opacity-30 blur-3xl" />
+
+        <div className="pointer-events-none absolute -bottom-32 -left-20 h-80 w-80 rounded-full bg-[#4C9877] opacity-30 blur-3xl" />
 
         <div className="relative mx-auto max-w-5xl text-center">
-          <span className="mb-7 inline-block rounded-full border border-white/20 bg-white/10 px-5 py-2 text-sm text-[#D2F2DF]">
-            ✨ Les services du quotidien, simplifiés
+
+          <span className="inline-block rounded-full border border-white/20 bg-white/10 px-5 py-2 text-sm text-[#A7E5BF]">
+            ✨ Les services entre particuliers
           </span>
 
-          <h1 className="text-5xl font-black leading-tight tracking-tight md:text-7xl">
+          <h1 className="mt-7 text-4xl font-black leading-tight tracking-tight sm:text-5xl md:text-7xl">
             Un coup de main,
             <br />
-            <span className="text-[#A7E5BF]">près de chez vous.</span>
+            <span className="text-[#A7E5BF]">
+              près de chez vous.
+            </span>
           </h1>
 
-          <p className="mx-auto mt-7 max-w-2xl text-lg leading-8 text-gray-300">
-            Trouvez facilement une personne pour vous aider.
+          <p className="mx-auto mt-6 max-w-2xl text-base leading-8 text-gray-300 sm:text-lg">
+            Trouvez une personne pour vous aider ou proposez vos compétences.
             Bricolage, ménage, jardinage et bien plus encore.
           </p>
 
-          <div className="mx-auto mt-10 flex max-w-2xl flex-col gap-3 rounded-2xl bg-white p-3 shadow-2xl sm:flex-row">
+          <div className="mx-auto mt-9 flex max-w-2xl flex-col gap-3 rounded-2xl bg-white p-3 sm:flex-row">
+
             <input
               type="text"
-              value={search}
+              value={recherche}
               onChange={(e) => {
-                setSearch(e.target.value);
-                setSelectedCategory("Tous");
+                setRecherche(e.target.value);
+                setCategorieChoisie("Tous");
               }}
               placeholder="Quel service recherchez-vous ?"
-              className="min-w-0 flex-1 rounded-xl px-4 py-4 text-base text-[#192B25] outline-none placeholder:text-gray-400"
+              className="min-w-0 flex-1 rounded-xl px-4 py-4 text-base text-[#173B32] outline-none placeholder:text-gray-400"
             />
 
             <a
-              href="#services"
-              className="rounded-xl bg-[#28634E] px-8 py-4 text-center font-bold text-white transition hover:bg-[#102D2A]"
+              href="#annonces"
+              className="rounded-xl bg-[#4C9877] px-8 py-4 text-center font-bold text-white transition hover:bg-[#28634E]"
             >
               Rechercher →
             </a>
+
           </div>
 
-          <p className="mt-5 text-sm text-gray-400">
-            Simple • Local • Pratique
-          </p>
+          <div className="mt-8 flex flex-wrap justify-center gap-4">
+
+            <Link
+              href="/services"
+              className="rounded-full bg-[#A7E5BF] px-7 py-3.5 font-bold text-[#173B32] transition hover:bg-white"
+            >
+              Voir toutes les annonces
+            </Link>
+
+            <Link
+              href="/mon-espace/annonces/nouvelle"
+              className="rounded-full border border-white/40 px-7 py-3.5 font-bold text-white transition hover:bg-white/10"
+            >
+              Proposer un service
+            </Link>
+
+          </div>
+
         </div>
       </section>
 
-      {/* CATÉGORIES ET SERVICES */}
-      <section id="services" className="mx-auto max-w-7xl px-6 py-20">
-        <div className="mb-10">
-          <p className="mb-3 text-sm font-bold uppercase tracking-widest text-[#28634E]">
-            Nos catégories
-          </p>
+      {/* ANNONCES */}
+      <section id="annonces" className="mx-auto max-w-7xl px-5 py-20">
 
-          <h2 className="text-3xl font-black md:text-4xl">
-            De quoi avez-vous besoin ?
-          </h2>
+        <div className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
 
-          <p className="mt-3 text-gray-500">
-            Choisissez une catégorie pour découvrir les services disponibles.
-          </p>
+          <div>
+            <p className="mb-3 text-sm font-bold uppercase tracking-widest text-[#4C9877]">
+              Les annonces KOLI
+            </p>
+
+            <h2 className="text-3xl font-black md:text-4xl">
+              Trouvez le service qu'il vous faut.
+            </h2>
+
+            <p className="mt-3 text-gray-500">
+              Découvrez les dernières annonces publiées par les membres.
+            </p>
+          </div>
+
+          <Link
+            href="/services"
+            className="font-bold text-[#4C9877] hover:underline"
+          >
+            Voir toutes les annonces →
+          </Link>
+
         </div>
 
-        <div className="mb-12 flex flex-wrap gap-3">
-          {categories.map((category) => (
+        {/* CATÉGORIES */}
+        <div className="mb-9 flex flex-wrap gap-3">
+
+          {categories.map((categorie) => (
             <button
-              key={category.name}
-              onClick={() => setSelectedCategory(category.name)}
+              key={categorie}
+              onClick={() => setCategorieChoisie(categorie)}
               className={`rounded-full border px-5 py-3 text-sm font-semibold transition ${
-                selectedCategory === category.name
-                  ? "border-[#28634E] bg-[#28634E] text-white"
-                  : "border-gray-200 bg-white text-[#192B25] hover:border-[#28634E]"
+                categorieChoisie === categorie
+                  ? "border-[#173B32] bg-[#173B32] text-white"
+                  : "border-[#DCE8DF] bg-white text-[#173B32] hover:border-[#4C9877]"
               }`}
             >
-              {category.icon} {category.name}
+              {categorie === "Tous"
+                ? "✨"
+                : icones[categorie] ?? "✨"}{" "}
+              {categorie}
             </button>
           ))}
+
         </div>
 
-        <div className="mb-8 flex items-center justify-between">
-          <h3 className="text-xl font-bold">Les services disponibles</h3>
+        {/* NOMBRE DE RÉSULTATS */}
+        <div className="mb-6 flex items-center justify-between">
+          <h3 className="text-lg font-bold">
+            Annonces disponibles
+          </h3>
 
           <span className="text-sm text-gray-500">
-            {filteredServices.length} résultat(s)
+            {annoncesFiltrees.length} résultat(s)
           </span>
         </div>
 
-        {filteredServices.length > 0 ? (
+        {/* CHARGEMENT */}
+        {chargement && (
+          <div className="rounded-3xl bg-white p-12 text-center">
+            <p className="text-lg font-semibold">
+              Chargement des annonces...
+            </p>
+          </div>
+        )}
+
+        {/* ERREUR */}
+        {!chargement && erreur && (
+          <div className="rounded-3xl border border-red-200 bg-red-50 p-8 text-center text-red-700">
+            {erreur}
+          </div>
+        )}
+
+        {/* CARTES DES ANNONCES */}
+        {!chargement && !erreur && annoncesAccueil.length > 0 && (
+
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredServices.map((service) => (
-              <article
-                key={service.title}
-                className="group rounded-3xl border border-gray-100 bg-white p-7 shadow-sm transition hover:-translate-y-1 hover:shadow-xl"
+
+            {annoncesAccueil.map((annonce) => (
+
+              <Link
+                key={annonce.id}
+                href={`/services/${annonce.id}`}
+                className="group flex flex-col rounded-3xl border border-[#E5ECE6] bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-xl"
               >
-                <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#D2F2DF] text-3xl">
-                  {service.icon}
+
+                <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#E8F5EC] text-3xl">
+                  {icones[annonce.categorie] ?? "✨"}
                 </div>
 
-                <span className="text-xs font-bold uppercase tracking-wider text-[#28634E]">
-                  {service.category}
+                <span className="text-xs font-bold uppercase tracking-wider text-[#4C9877]">
+                  {annonce.categorie}
                 </span>
 
-                <h3 className="mt-3 text-xl font-bold">
-                  {service.title}
+                <h3 className="mt-3 text-xl font-bold transition group-hover:text-[#4C9877]">
+                  {annonce.titre}
                 </h3>
 
-                <p className="mt-3 min-h-12 text-sm leading-6 text-gray-500">
-                  {service.description}
+                <p className="mt-3 line-clamp-3 flex-1 text-sm leading-6 text-gray-500">
+                  {annonce.description}
                 </p>
 
-                <div className="mt-6 flex items-center justify-between border-t border-gray-100 pt-5">
-                  <span className="font-bold text-[#28634E]">
-                    {service.price}
-                  </span>
+                <div className="mt-6 border-t border-[#E9EFEA] pt-5">
 
-                  <a
-                    href="#devenir-prestataire"
-                    className="font-bold text-sm text-[#28634E] hover:underline"
-                  >
-                    En savoir plus →
-                  </a>
+                  <div className="flex items-center justify-between gap-3">
+
+                    <div>
+                      <p className="text-lg font-black text-[#173B32]">
+                        {annonce.prix} €
+                      </p>
+
+                      <p className="mt-1 text-xs text-gray-500">
+                        📍 {annonce.ville}
+                      </p>
+                    </div>
+
+                    <span className="rounded-full bg-[#A7E5BF] px-4 py-2 text-sm font-bold text-[#173B32] transition group-hover:bg-[#4C9877] group-hover:text-white">
+                      Voir →
+                    </span>
+
+                  </div>
+
                 </div>
-              </article>
-            ))}
-          </div>
-        ) : (
-          <div className="rounded-3xl bg-white p-12 text-center">
-            <p className="text-4xl">🔎</p>
 
-            <h3 className="mt-4 text-xl font-bold">
-              Aucun service trouvé
+              </Link>
+
+            ))}
+
+          </div>
+        )}
+
+        {/* AUCUNE ANNONCE */}
+        {!chargement && !erreur && annoncesFiltrees.length === 0 && (
+
+          <div className="rounded-3xl border border-[#E5ECE6] bg-white p-12 text-center">
+
+            <p className="text-5xl">🔎</p>
+
+            <h3 className="mt-5 text-xl font-bold">
+              Aucune annonce trouvée
             </h3>
 
-            <p className="mt-2 text-gray-500">
-              Essayez une autre recherche ou une autre catégorie.
+            <p className="mt-3 text-gray-500">
+              Essaie une autre recherche ou reviens plus tard.
             </p>
 
             <button
               onClick={() => {
-                setSearch("");
-                setSelectedCategory("Tous");
+                setRecherche("");
+                setCategorieChoisie("Tous");
               }}
-              className="mt-6 rounded-full bg-[#28634E] px-6 py-3 font-bold text-white"
+              className="mt-6 rounded-full bg-[#173B32] px-6 py-3 font-bold text-white transition hover:bg-[#28634E]"
             >
-              Réinitialiser
+              Réinitialiser la recherche
             </button>
+
+          </div>
+
+        )}
+
+        {/* VOIR TOUTES LES ANNONCES */}
+        {!chargement && annoncesFiltrees.length > 6 && (
+          <div className="mt-12 text-center">
+            <Link
+              href="/services"
+              className="inline-block rounded-full bg-[#173B32] px-8 py-4 font-bold text-white transition hover:bg-[#28634E]"
+            >
+              Découvrir toutes les annonces →
+            </Link>
           </div>
         )}
+
       </section>
 
       {/* FONCTIONNEMENT */}
-      <section id="fonctionnement" className="bg-white px-6 py-20">
+      <section className="bg-white px-5 py-20">
+
         <div className="mx-auto max-w-7xl">
+
           <div className="mx-auto mb-14 max-w-2xl text-center">
-            <p className="mb-3 text-sm font-bold uppercase tracking-widest text-[#28634E]">
+
+            <p className="mb-3 text-sm font-bold uppercase tracking-widest text-[#4C9877]">
               Comment ça marche ?
             </p>
 
             <h2 className="text-3xl font-black md:text-4xl">
               Trouver de l'aide n'a jamais été aussi simple.
             </h2>
+
           </div>
 
           <div className="grid gap-10 md:grid-cols-3">
+
             {[
               {
-                number: "01",
-                icon: "🔍",
-                title: "Recherchez",
-                description: "Choisissez le service dont vous avez besoin.",
+                numero: "01",
+                icone: "🔍",
+                titre: "Recherchez",
+                description: "Trouvez une annonce qui correspond à votre besoin.",
               },
               {
-                number: "02",
-                icon: "🤝",
-                title: "Trouvez",
-                description: "Découvrez les personnes qui peuvent vous aider.",
+                numero: "02",
+                icone: "💬",
+                titre: "Contactez",
+                description: "Échangez directement avec la personne qui propose le service.",
               },
               {
-                number: "03",
-                icon: "⭐",
-                title: "Profitez",
-                description: "Organisez votre prestation simplement.",
+                numero: "03",
+                icone: "🤝",
+                titre: "Organisez",
+                description: "Convenez ensemble des détails de la prestation.",
               },
-            ].map((step) => (
-              <div key={step.number} className="text-center">
-                <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-3xl bg-[#D2F2DF] text-4xl">
-                  {step.icon}
+            ].map((etape) => (
+
+              <div key={etape.numero} className="text-center">
+
+                <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-3xl bg-[#E8F5EC] text-4xl">
+                  {etape.icone}
                 </div>
 
-                <p className="text-sm font-black text-[#28634E]">
-                  ÉTAPE {step.number}
+                <p className="text-sm font-black text-[#4C9877]">
+                  ÉTAPE {etape.numero}
                 </p>
 
                 <h3 className="mt-2 text-xl font-bold">
-                  {step.title}
+                  {etape.titre}
                 </h3>
 
                 <p className="mx-auto mt-3 max-w-xs leading-7 text-gray-500">
-                  {step.description}
+                  {etape.description}
                 </p>
+
               </div>
+
             ))}
+
           </div>
+
         </div>
+
       </section>
 
-      {/* DEVENIR PRESTATAIRE */}
-      <section id="devenir-prestataire" className="px-6 py-20">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-10 rounded-[2rem] bg-[#102D2A] p-10 text-white md:flex-row md:p-16">
+      {/* ESPACE PRESTATAIRE */}
+      <section className="px-5 py-20">
+
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-10 rounded-[2rem] bg-[#173B32] p-9 text-white md:flex-row md:p-16">
+
           <div className="max-w-xl">
+
             <p className="mb-4 text-sm font-bold uppercase tracking-widest text-[#A7E5BF]">
               Rejoignez KOLI
             </p>
@@ -336,33 +430,59 @@ export default function Home() {
               Mettez vos compétences en avant et trouvez de nouvelles
               opportunités près de chez vous.
             </p>
+
           </div>
 
-          <a
+          <Link
             href="/mon-espace/annonces/nouvelle"
-            className="shrink-0 rounded-full bg-[#A7E5BF] px-8 py-4 font-bold text-[#102D2A] transition hover:bg-white"
+            className="shrink-0 rounded-full bg-[#A7E5BF] px-8 py-4 font-bold text-[#173B32] transition hover:bg-white"
           >
-            Devenir prestataire →
-          </a>
+            Publier une annonce →
+          </Link>
+
         </div>
+
       </section>
 
       {/* PIED DE PAGE */}
-      <footer className="bg-[#102D2A] px-6 py-10 text-white">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-5 md:flex-row">
+      <footer className="bg-[#102D2A] px-5 py-10 text-white">
+
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-6 md:flex-row">
+
           <div>
-            <p className="text-3xl font-black">KOLI.</p>
+            <Link href="/" className="text-3xl font-black">
+              KOLI.
+            </Link>
 
             <p className="mt-2 text-sm text-gray-400">
               Un coup de main, près de chez vous.
             </p>
           </div>
 
-          <p className="text-sm text-gray-400">
+          <div className="flex flex-wrap justify-center gap-6 text-sm text-gray-300">
+
+            <Link href="/services" className="hover:text-white">
+              Annonces
+            </Link>
+
+            <Link href="/mon-espace/messages" className="hover:text-white">
+              Messages
+            </Link>
+
+            <Link href="/mon-espace" className="hover:text-white">
+              Mon espace
+            </Link>
+
+          </div>
+
+          <p className="text-xs text-gray-400">
             © 2026 KOLI. Tous droits réservés.
           </p>
+
         </div>
+
       </footer>
+
     </main>
   );
 }
