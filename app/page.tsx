@@ -114,7 +114,7 @@ export default function Home() {
         </nav>
       </header>
 
-      {/* HERO */}
+      {/* ACCUEIL */}
       <section className="relative overflow-hidden bg-[#102D2A] px-6 py-24 text-white md:py-32">
         <div className="pointer-events-none absolute -right-20 -top-20 h-80 w-80 rounded-full bg-[#28634E] opacity-40 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-32 -left-20 h-80 w-80 rounded-full bg-[#28634E] opacity-30 blur-3xl" />
@@ -146,6 +146,7 @@ export default function Home() {
               placeholder="Quel service recherchez-vous ?"
               className="min-w-0 flex-1 rounded-xl px-4 py-4 text-base text-[#192B25] outline-none placeholder:text-gray-400"
             />
+
             <a
               href="#services"
               className="rounded-xl bg-[#28634E] px-8 py-4 text-center font-bold text-white transition hover:bg-[#102D2A]"
@@ -160,15 +161,17 @@ export default function Home() {
         </div>
       </section>
 
-      {/* CATEGORIES */}
+      {/* CATÉGORIES ET SERVICES */}
       <section id="services" className="mx-auto max-w-7xl px-6 py-20">
         <div className="mb-10">
           <p className="mb-3 text-sm font-bold uppercase tracking-widest text-[#28634E]">
             Nos catégories
           </p>
+
           <h2 className="text-3xl font-black md:text-4xl">
             De quoi avez-vous besoin ?
           </h2>
+
           <p className="mt-3 text-gray-500">
             Choisissez une catégorie pour découvrir les services disponibles.
           </p>
@@ -190,9 +193,9 @@ export default function Home() {
           ))}
         </div>
 
-        {/* SERVICES */}
         <div className="mb-8 flex items-center justify-between">
           <h3 className="text-xl font-bold">Les services disponibles</h3>
+
           <span className="text-sm text-gray-500">
             {filteredServices.length} résultat(s)
           </span>
@@ -225,6 +228,7 @@ export default function Home() {
                   <span className="font-bold text-[#28634E]">
                     {service.price}
                   </span>
+
                   <a
                     href="#devenir-prestataire"
                     className="font-bold text-sm text-[#28634E] hover:underline"
@@ -238,12 +242,15 @@ export default function Home() {
         ) : (
           <div className="rounded-3xl bg-white p-12 text-center">
             <p className="text-4xl">🔎</p>
+
             <h3 className="mt-4 text-xl font-bold">
               Aucun service trouvé
             </h3>
+
             <p className="mt-2 text-gray-500">
               Essayez une autre recherche ou une autre catégorie.
             </p>
+
             <button
               onClick={() => {
                 setSearch("");
@@ -264,6 +271,7 @@ export default function Home() {
             <p className="mb-3 text-sm font-bold uppercase tracking-widest text-[#28634E]">
               Comment ça marche ?
             </p>
+
             <h2 className="text-3xl font-black md:text-4xl">
               Trouver de l'aide n'a jamais été aussi simple.
             </h2>
@@ -294,10 +302,15 @@ export default function Home() {
                 <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-3xl bg-[#D2F2DF] text-4xl">
                   {step.icon}
                 </div>
+
                 <p className="text-sm font-black text-[#28634E]">
                   ÉTAPE {step.number}
                 </p>
-                <h3 className="mt-2 text-xl font-bold">{step.title}</h3>
+
+                <h3 className="mt-2 text-xl font-bold">
+                  {step.title}
+                </h3>
+
                 <p className="mx-auto mt-3 max-w-xs leading-7 text-gray-500">
                   {step.description}
                 </p>
@@ -307,16 +320,18 @@ export default function Home() {
         </div>
       </section>
 
-      {/* PRESTATAIRES */}
+      {/* DEVENIR PRESTATAIRE */}
       <section id="devenir-prestataire" className="px-6 py-20">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-10 rounded-[2rem] bg-[#102D2A] p-10 text-white md:flex-row md:p-16">
           <div className="max-w-xl">
             <p className="mb-4 text-sm font-bold uppercase tracking-widest text-[#A7E5BF]">
               Rejoignez KOLI
             </p>
+
             <h2 className="text-3xl font-black md:text-4xl">
               Vous proposez des services ?
             </h2>
+
             <p className="mt-5 leading-7 text-gray-300">
               Mettez vos compétences en avant et trouvez de nouvelles
               opportunités près de chez vous.
@@ -324,7 +339,7 @@ export default function Home() {
           </div>
 
           <a
-            href="mailto:contact@koli.fr?subject=Devenir%20prestataire%20KOLI"
+            href="/mon-espace/annonces/nouvelle"
             className="shrink-0 rounded-full bg-[#A7E5BF] px-8 py-4 font-bold text-[#102D2A] transition hover:bg-white"
           >
             Devenir prestataire →
@@ -332,18 +347,19 @@ export default function Home() {
         </div>
       </section>
 
-      {/* FOOTER */}
+      {/* PIED DE PAGE */}
       <footer className="bg-[#102D2A] px-6 py-10 text-white">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-5 md:flex-row">
           <div>
             <p className="text-3xl font-black">KOLI.</p>
+
             <p className="mt-2 text-sm text-gray-400">
               Un coup de main, près de chez vous.
             </p>
           </div>
 
           <p className="text-sm text-gray-400">
-           © 2026 KOLI. Tous droits réservés.
+            © 2026 KOLI. Tous droits réservés.
           </p>
         </div>
       </footer>
